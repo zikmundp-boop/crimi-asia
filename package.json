@@ -1,0 +1,12 @@
+{
+  "name": "crimi-asia",
+  "version": "1.0.0",
+  "description": "Mapa aktuálních kriminálních zpráv podle států Asie",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
