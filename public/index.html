@@ -1,0 +1,111 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Krimi zprávy z Asie podle států</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0d0f14;color:#eef1f6;display:grid;grid-template-columns:1fr 400px;grid-template-rows:auto 1fr;height:100vh}
+header{grid-column:1/-1;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;padding:.7rem 1rem;background:#161a22;border-bottom:1px solid #262c38}
+.brand{font-weight:800;margin-right:.6rem}.brand b{color:#c94f5d}nav a{color:#9aa3b2;text-decoration:none;border:1px solid #262c38;border-radius:999px;padding:.25rem .8rem;font-size:.85rem}nav a.on{background:#c94f5d;border-color:#c94f5d;color:#fff;font-weight:700}
+h1{font-size:1.05rem;margin:0 0 0 1rem}#status{color:#9aa3b2;font-size:.85rem;margin-left:auto}
+#map{background:#0a0c10;min-height:300px}aside{background:#161a22;border-left:1px solid #262c38;overflow:auto;padding:1rem}
+.item{display:block;padding:.65rem 0;border-top:1px solid #262c38;color:inherit;text-decoration:none}.item:hover .t{text-decoration:underline}
+.t{font-weight:600;line-height:1.4}.m{font-size:.78rem;color:#9aa3b2;margin-top:.2rem}.meta{color:#9aa3b2;font-size:.85rem}
+button.link{background:none;border:0;color:#ff6b7a;cursor:pointer;padding:0}
+@media(max-width:820px){body{grid-template-columns:1fr;grid-template-rows:auto 55vh auto;height:auto}aside{border-left:0}}
+</style><style>
+/* Responzivní úpravy: mobil, iPad, počítač */
+img,iframe{max-width:100%}
+@media(max-width:900px){
+ .grid{grid-template-columns:1fr!important}
+ #map{height:380px!important}
+ header,nav{flex-wrap:wrap}
+ h1{font-size:26px!important}
+}
+@media(max-width:600px){
+ body{padding:10px!important}
+ #map{height:300px!important}
+ h1{font-size:22px!important}
+ nav a{padding:6px 8px!important;font-size:14px}
+ #cityClock{gap:8px!important;font-size:13px!important}
+}
+@media(min-width:901px) and (max-width:1200px){
+ #map{height:460px!important}
+}
+</style></head><body>
+<header><span class="brand">CRIMI<b>.</b></span><a href="https://crimi-world.onrender.com">← Crimi World</a><nav><a class="" href="https://krimi-cz-2.onrender.com">Crimi CZ</a><a class="on" href="https://crimi-austria.onrender.com">Crimi Europe</a><a class="" href="https://crime-map-i742.onrender.com">Crimi USA</a><a class="" href="https://japan-krimi-izjf.onrender.com">Crimi Japan</a></nav><h1>Krimi zprávy z Asie podle států</h1><span id="status">Načítám…</span></header>
+<div id="map"></div><aside id="side"></aside>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const GEO="https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json",PROP="name";
+let data=null,sel=null,layer=null;const byName={};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const map=L.map("map",{zoomSnap:.25,attributionControl:true});
+function codeFor(f){const n=norm(f.name||f.properties?.[PROP]||f.properties?.name||"");
+ for(const [code,s] of Object.entries(data?.states||{})){const sn=norm(s.name).replace(/ kraj$/,"");if(n.includes(sn)||sn.includes(n))return code;}return null;}
+function color(n){return !n?"#1a1f29":n<=3?"#3a2430":n<=7?"#5c2432":n<=11?"#8c2b3a":"#c94f5d";}
+function style(f){const c=codeFor(f),n=c?data.states[c].count:0;return{fillColor:color(n),fillOpacity:1,color:sel&&c===sel?"#fff":"#161a22",weight:sel&&c===sel?2.5:.8};}
+function ago(iso){const m=Math.max(0,Math.round((Date.now()-new Date(iso))/60000));return m<1?"právě teď":m<60?`před ${m} min`:`před ${Math.round(m/60)} h`;}
+function render(){const side=document.getElementById("side");if(!data)return;
+ const s=sel&&data.states[sel];
+ const items=s?s.items:Object.entries(data.states).flatMap(([c,st])=>st.items.map(i=>({...i,code:c}))).sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)).slice(0,30);
+ side.innerHTML=(s?`<button class="link" id="back">← Celá Asie</button><h2>${esc(s.name)}</h2>`:`<h2>Celá Asie</h2>`)
+ +`<p class="meta">${items.length} zpráv · aktualizováno ${data.updatedAt?ago(data.updatedAt):"…"}</p>`
+ +(items.length?items.map(i=>`<a class="item" href="${esc(i.url)}" target="_blank" rel="noopener"><div class="t">${esc(i.title)}</div><div class="m">${esc(i.source||"")} · ${ago(i.publishedAt)}${i.code?" · "+esc(data.states[i.code].name):""}</div></a>`).join(""):`<p class="meta">Zatím žádné zprávy.</p>`);
+ const b=document.getElementById("back");if(b)b.onclick=()=>{sel=null;layer.setStyle(style);render();};
+ document.getElementById("status").textContent=data.updatedAt?`Aktualizováno ${ago(data.updatedAt)}`:"Načítám…";}
+async function load(){try{const r=await fetch("/api/news",{cache:"no-store"});data=await r.json();if(layer)layer.setStyle(style);render();}catch(e){document.getElementById("status").textContent="Zprávy se nepodařilo načíst";}}
+Promise.all([fetch(GEO).then(r=>r.json()),load()]).then(([geo])=>{
+ layer=L.geoJSON(geo,{style,onEachFeature:(f,l)=>{const c=codeFor(f);l.on("click",()=>{sel=sel===c?null:c;layer.setStyle(style);render();});
+  l.bindTooltip(()=>{const cc=codeFor(f);return cc?`${data.states[cc].name}: ${data.states[cc].count}`:(f.name||"");});}}).addTo(map);
+ map.setView([32,92],3);render();});
+load();setInterval(load,60000);
+</script><!-- Crimi © Petr Zikmund. Original design and code. --><footer style="text-align:center;color:#9aa3b2;padding:18px;font-size:13px">© 2026 Petr Zikmund & Kyoto · Crimi World · Všechna práva vyhrazena</footer><div id="catFilter" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"></div>
+<script>
+(function(){
+ const cats=[["Vše",null],["Vraždy",/vraž|zabit|mord|murder|killed|убий|tělo|leiche|body/i],
+ ["Drogy",/drog|pervitin|kokain|marihuan|drug|cocaine|meth|наркот|rauschgift/i],
+ ["Krádeže a loupeže",/krádež|loupež|vloup|diebstahl|raub|theft|robbery|steal|краж|ограбл/i],
+ ["Podvody",/podvod|betrug|fraud|scam|мошен/i],
+ ["Násilí a útoky",/útok|napad|pobod|střel|attack|assault|shoot|überfall|напад|стрель/i],
+ ["Nehody",/nehod|havár|unfall|accident|crash|дтп|авар/i]];
+ const box=document.getElementById("catFilter");
+ cats.forEach(([name,re],i)=>{const b=document.createElement("button");b.textContent=name;
+  b.style.cssText="background:"+(i?"#262c38":"#c94f5d")+";color:#fff;border:0;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer";
+  b.onclick=()=>{[...box.children].forEach(x=>x.style.background="#262c38");b.style.background="#c94f5d";
+   document.querySelectorAll("#list li,#news li,.item,article").forEach(el=>{
+     el.style.display=(!re||re.test(el.textContent))?"":"none";});};
+  box.appendChild(b);});
+ const h=document.querySelector("h1"); if(h) h.after(box);
+})();
+</script><style>.count-label{background:rgba(230,57,70,.92);color:#fff;border-radius:999px;padding:1px 7px;font:700 11px system-ui;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.5)}</style>
+<script>setInterval(()=>{try{if(typeof layer==='undefined'||!layer||typeof data==='undefined'||!data)return;window._fc={};layer.eachLayer(l=>{const c=codeFor(l.feature);window._fc[c]=n;if(!c)return;const n=(window._fc&&window._fc[c]!=null)?window._fc[c]:data.states[c].count;if(l._cl){l._cl.setLatLng(l.getBounds().getCenter());l._cl.setIcon(L.divIcon({className:"",html:'<div class="count-label">'+n+'</div>',iconSize:[28,18],iconAnchor:[14,9]}));}else{l._cl=L.marker(l.getBounds().getCenter(),{interactive:false,icon:L.divIcon({className:"",html:'<div class="count-label">'+n+'</div>',iconSize:[28,18],iconAnchor:[14,9]})}).addTo(map);}});}catch(e){}},1500);</script><script>
+const EN2CODE={"afghanistan": "AF", "armenia": "AM", "azerbaijan": "AZ", "bahrain": "BH", "bangladesh": "BD", "bhutan": "BT", "brunei": "BN", "cambodia": "KH", "china": "CN", "cyprus": "CY", "georgia": "GE", "india": "IN", "indonesia": "ID", "iran": "IR", "iraq": "IQ", "israel": "IL", "japan": "JP", "jordan": "JO", "kazakhstan": "KZ", "kuwait": "KW", "kyrgyzstan": "KG", "laos": "LA", "lebanon": "LB", "malaysia": "MY", "maldives": "MV", "mongolia": "MN", "myanmar": "MM", "nepal": "NP", "north korea": "KP", "oman": "OM", "pakistan": "PK", "palestine": "PS", "philippines": "PH", "qatar": "QA", "saudi arabia": "SA", "singapore": "SG", "south korea": "KR", "sri lanka": "LK", "syria": "SY", "taiwan": "TW", "tajikistan": "TJ", "thailand": "TH", "east timor": "TL", "timor-leste": "TL", "turkey": "TR", "turkmenistan": "TM", "united arab emirates": "AE", "uzbekistan": "UZ", "vietnam": "VN", "yemen": "YE"};
+const _oldCodeFor=codeFor;codeFor=function(f){const n=(f.properties?.name||f.properties?.NAME||f.name||"").toLowerCase();return EN2CODE[n]||_oldCodeFor(f);};
+</script><script>
+(function(){const cats=[null,/vraž|zabit|mord|murder|killed|убий|tělo|leiche|body/i,/drog|pervitin|kokain|marihuan|drug|cocaine|meth|наркот|rauschgift/i,/krádež|loupež|vloup|diebstahl|raub|theft|robbery|steal|краж|ограбл/i,/podvod|betrug|fraud|scam|мошен/i,/útok|napad|pobod|střel|attack|assault|shoot|überfall|напад|стрель/i,/nehod|havár|unfall|accident|crash|дтп|авар/i];
+const cols=["#3a0d12","#7a1620","#b01e2c","#c94f5d","#e08a6a"];
+function paint(re){try{if(typeof layer==="undefined"||!layer||typeof data==="undefined"||!data)return;
+window._fc={};layer.eachLayer(l=>{const c=codeFor(l.feature);window._fc[c]=n;if(!c||!data.states[c])return;
+const items=data.states[c].items||[];const n=re?items.filter(i=>re.test(i.title||"")).length:items.length;
+l.setStyle({fillColor:re?cols[Math.min(n,4)]:(typeof color==="function"?color(data.states[c].count):"#c94f5d"),fillOpacity:re?(n?0.95:0.25):1});
+if(l._cl)l._cl.setIcon(L.divIcon({className:"",html:'<div class="count-label">'+n+'</div>',iconSize:[28,18],iconAnchor:[14,9]}));});}catch(e){}}
+let cur=null;setInterval(()=>{const box=document.getElementById("catFilter");if(!box)return;
+[...box.children].forEach((b,i)=>{if(b._paint)return;b._paint=1;b.addEventListener("click",()=>{cur=cats[i];setTimeout(()=>paint(cur),50);});});
+if(cur)paint(cur);},1200);})();
+</script><div id="localClock" style="color:#9aa3b2;font-size:14px;margin:6px 0"></div>
+<script>(function(){const el=document.getElementById("localClock");const h=document.querySelector("h1");if(h)h.after(el);
+function tick(){el.textContent=Tvůj místní čas: "+new Intl.DateTimeFormat("cs-CZ",{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(new Date());}
+tick();setInterval(tick,1000);})();</script><div id="langBar" style="position:fixed;top:10px;right:12px;z-index:9999;display:flex;gap:6px">
+<button data-lang="cs" style="background:#c94f5d;color:#fff;border:0;border-radius:999px;padding:6px 12px;font-weight:800;cursor:pointer">CZ</button>
+<button data-lang="en" style="background:#262c38;color:#fff;border:0;border-radius:999px;padding:6px 12px;font-weight:800;cursor:pointer">EN</button></div>
+<script>
+(function(){const dict={"Kriminalita ve světě,":"Crime around the world,","živě":"live","na mapě":"on the map","Všechna práva vyhrazena":"All rights reserved","Amerika (USA + Kanada)":"America (USA + Canada)","Evropa":"Europe","Asie":"Asia","Rusko":"Russia","Nejhorší zprávy právě teď":"Worst news right now","Všechny státy Evropy":"All European countries","Všech 50 evropských států na jedné mapě.":"All 50 European countries on one map.","zpráv zaznamenáno":"stories recorded","Vraždy":"Murders","Drogy":"Drugs","Krádeže a loupeže":"Theft and robbery","Podvody":"Fraud","Násilí a útoky":"Violence and attacks","Nehody":"Accidents","Vše":"All","Celá Asie":"All Europe","Celá Kanada":"All Canada","Celé Rakousko":"All Austria","Celé Německo":"All Germany","Celé Rusko":"All Russia","Tvůj místní čas:":"Your local time:","Krimi zprávy z Česka podle krajů":"Crime news from Czechia by region","Krimi zprávy z Rakouska podle spolkových zemí":"Crime news from Austria by state","Krimi zprávy z Německa podle spolkových zemí":"Crime news from Germany by state","Krimi zprávy z Ruska podle regionů":"Crime news from Russia by region","Krimi zprávy z Asie podle států":"Crime news from Europe by country","Krimi zprávy z Kanady podle provincií":"Crime news from Canada by province"};
+const rev=Object.fromEntries(Object.entries(dict).map(([k,v])=>[v,k]));
+function setLang(l){localStorage.setItem("crimiLang",l);const map=l==="en"?dict:rev;
+document.querySelectorAll("#langBar button").forEach(b=>b.style.background=b.dataset.lang===l?"#c94f5d":"#262c38");
+const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+while(n=walker.nextNode()){let t=n.nodeValue;for(const [k,v] of Object.entries(map).sort((a,b)=>b[0].length-a[0].length))if(t.includes(k))t=t.replaceAll(k,v);n.nodeValue=t;}}
+document.querySelectorAll("#langBar button").forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
+setLang(localStorage.getItem("crimiLang")||((navigator.language||"cs").startsWith("cs")?"cs":"en"));})();
+</script><script data-goatcounter="https://crimiworld.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script><link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;700;800&display=swap" rel="stylesheet">
+<style>body{font-family:Inter,system-ui,sans-serif}h1{font-family:"Archivo Black",Inter,sans-serif;letter-spacing:-.5px}</style><script>(function(){const b=document.querySelector(".brand,.logo");if(b&&!b.closest("a")){const a=document.createElement("a");a.href="https://crimiworld.com";a.style.cssText="color:inherit;text-decoration:none;cursor:pointer";b.parentNode.insertBefore(a,b);a.appendChild(b);}})();</script><style>.leaflet-interactive:focus,.leaflet-container:focus{outline:none!important}path.leaflet-interactive{outline:none!important;-webkit-tap-highlight-color:transparent}</style><script>(function(){const nav=document.querySelector("nav");if(!nav)return;nav.innerHTML=[["Crimi Europe","https://crimi-europe.onrender.com"],["Crimi America","https://crime-map-i742.onrender.com"],["Crimi Asia","https://japan-krimi-izjf.onrender.com"],["Crimi Russia","https://crimi-russia.onrender.com"]].map(([n,u])=>`<a href="${u}">${n}</a>`).join("");})();</script><div id="stats" style="max-width:1200px;width:92vw;margin:14px auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));font-size:13px;gap:14px"></div>
+<script>setInterval(()=>{try{if(typeof data==='undefined'||!data||!data.states)return;const s=Object.values(data.states).sort((a,b)=>b.count-a.count);const total=s.reduce((a,b)=>a+b.count,0);const en=localStorage.getItem("crimiLang")==="en";const cats={Vraždy:/vraž|mord|murder|killed/i,Drogy:/drog|drug|cannabis|meth/i,Krádeže:/krádež|loupež|theft|robbery|raub/i,Podvody:/podvod|fraud|betrug/i,Násilí:/útok|attack|assault|überfall/i,Nehody:/nehod|accident|unfall/i};const cc=Object.entries(cats).map(([n,re])=>[n,s.flatMap(x=>x.items||[]).filter(i=>re.test(i.title||"")).length]);
+document.getElementById("stats").innerHTML=`<section style="background:#161a22;border:1px solid #262c38;border-radius:16px;padding:12px"><h3>${en?"Total stories":"Celkem zpráv"}</h3><b style="font-size:26px">${total}</b></section><section style="background:#161a22;border:1px solid #262c38;border-radius:16px;padding:12px"><h3>${en?"Most stories":"Nejvíc zpráv"}</h3>${s.slice(0,5).map(x=>`<div>${x.name} <b>${x.count}</b><div style="height:6px;background:#262c38"><div style="height:6px;background:#c94f5d;width:${x.count/s[0].count*100}%"></div></div></div>`).join("")}</section><section style="background:#161a22;border:1px solid #262c38;border-radius:16px;padding:12px"><h3>${en?"By type":"Podle druhu"}</h3>${cc.map(([n,c])=>`<div>${n} <b>${c}</b><div style="height:6px;background:#262c38"><div style="height:6px;background:#e08a6a;width:${total?c/total*100:0}%"></div></div></div>`).join("")}</section>`;}catch(e){}},2000);</script><style>.card a,.grid a{color:#7db4ff!important;border-color:#2b4a73!important}</style><style>.card a,.grid a{color:#fff!important;background:#0066ff!important;border-color:#0066ff!important}</style><div id="cookieBar" style="position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;background:#161a22;border:1px solid #2b4a73;border-radius:14px;padding:14px;display:none;gap:12px;align-items:center;justify-content:space-between"><span>Tento web používá jen nezbytné cookies a anonymní počítadlo návštěv.</span><button onclick="localStorage.setItem('crimiCookies','1');document.getElementById('cookieBar').style.display='none'" style="background:#0066ff;color:#fff;border:0;border-radius:999px;padding:8px 16px;cursor:pointer">Rozumím</button></div><script>if(!localStorage.getItem("crimiCookies"))document.getElementById("cookieBar").style.display="flex";</script></body></html>
