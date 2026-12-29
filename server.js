@@ -213,11 +213,11 @@ function parseRss(xml) {
 
 
 async function fetchRegion(code) {
-  const meta = META[code];
   const capital = REGIONS[code].q;
-  const places = [meta.en, meta.dem, ...(meta.aliases || []), `${capital}, ${meta.en}`, capital]
-    .filter(Boolean).map((p) => `"${p}"`).join(' OR ');
-  const query = `${CRIME} (${places}) -netflix when:2d`;
+  // Simple query shape (2026-12-29): the multi-phrase quoted OR query
+  // returned zero items for every country in Europe; relevance is enforced
+  // by scoreItem on the headline, not by the query.
+  const query = `${CRIME} (${capital}) when:2d`;
   const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en&gl=US&ceid=US:en`;
   const res = await fetch(url, {
     headers: { 'User-Agent': 'Mozilla/5.0 (crimi-asia)' },
@@ -226,12 +226,15 @@ async function fetchRegion(code) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const now = Date.now();
   const seen = new Set();
-  return parseRss(await res.text())
+  const scored = parseRss(await res.text())
     .filter((i) => now - new Date(i.publishedAt) < MAX_AGE_MS)
     .map((i) => ({ ...i, score: scoreItem(i.title, code) }))
-    .filter((i) => i.score >= MIN_SCORE)
     .filter((i) => !seen.has(normTitle(i.title)) && seen.add(normTitle(i.title)))
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const strict = scored.filter((i) => i.score >= MIN_SCORE);
+  // Safety net as in Europe: score 2 = crime headline from this capital's
+  // query, balast already rejected by scoreItem.
+  return strict.length >= 2 ? strict : scored.filter((i) => i.score >= 2);
 }
 
 
@@ -252,7 +255,7 @@ async function refreshAll() {
       cache.states[code].error = err.message;
       console.error(`[${code}]`, err.message);
     }
-    await new Promise((r) => setTimeout(r, 700)); // šetrně k Googlu
+    await new Promise((r) => setTimeout(r, 1500)); // šetrně k Googlu
   }
   // Same story in several countries: keep it only where it scores highest.
   const best = new Map();
